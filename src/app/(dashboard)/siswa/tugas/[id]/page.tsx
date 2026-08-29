@@ -272,9 +272,6 @@ export default function SiswaTaskDetail() {
                         setIsUploading(false);
                       }}
                       className="ut-button ut-button-primary"
-                      content={{
-                        button: "Pilih File",
-                      }}
                     />
                     {isUploading && (
                       <div className="mt-3 flex items-center justify-center gap-2 text-sm text-ink/60">
