@@ -274,9 +274,8 @@ export default function SiswaTaskDetail() {
                       className="ut-button ut-button-primary"
                       content={{
                         button: "Pilih File",
-                        ready: "Siap Upload",
-                        upload: "Mengupload...",
-                        complete: "Upload Selesai",
+                        uploading: "Mengupload...",
+                        success: "Upload Selesai",
                       }}
                     />
                     {isUploading && (

@@ -17,7 +17,7 @@ export default async function DashboardLayout({
     <Providers> {/* <-- BUNGKUS DENGAN PROVIDER DI SINI */}
       <div className="min-h-screen bg-cream">
         {/* Sidebar - Fixed di kiri, hanya muncul di desktop */}
-        <Sidebar role={session.user.role} userName={session.user.name} />
+        <Sidebar role={session.user.role as "ADMIN" | "TEACHER" | "STUDENT"} userName={session.user.name || "User"} />
 
         {/* Header Mobile - Hanya muncul di mobile */}
         <header className="md:hidden sticky top-0 z-40 bg-cream border-b-2 border-ink px-4 py-3">
@@ -43,7 +43,7 @@ export default async function DashboardLayout({
 
         {/* Bottom Navigation - Hanya muncul di mobile */}
         <div className="md:hidden">
-          <BottomNav role={session.user.role} />
+          <BottomNav role={session.user.role as "ADMIN" | "TEACHER" | "STUDENT"} />
         </div>
       </div>
     </Providers>

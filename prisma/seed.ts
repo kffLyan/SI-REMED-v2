@@ -200,13 +200,13 @@ async function main() {
   }
 
   // Ambil user untuk relasi
-  const teacherBudi = await prisma.user.findUnique({ where: { email: 'budi.pplg@sekolah.sch.id' } })!;
-  const teacherSiti = await prisma.user.findUnique({ where: { email: 'siti.brp@sekolah.sch.id' } })!;
-  const studentAhmad = await prisma.user.findUnique({ where: { email: 'ahmad.rizki@sekolah.sch.id' } })!;
-  const studentBambang = await prisma.user.findUnique({ where: { email: 'bambang.p@sekolah.sch.id' } })!;
-  const studentCitra = await prisma.user.findUnique({ where: { email: 'citra.k@sekolah.sch.id' } })!;
-  const studentDewi = await prisma.user.findUnique({ where: { email: 'dewi.s@sekolah.sch.id' } })!;
-  const studentFajar = await prisma.user.findUnique({ where: { email: 'fajar.n@sekolah.sch.id' } })!;
+  const teacherBudi = (await prisma.user.findUnique({ where: { email: 'budi.pplg@sekolah.sch.id' } }))!;
+  const teacherSiti = (await prisma.user.findUnique({ where: { email: 'siti.brp@sekolah.sch.id' } }))!;
+  const studentAhmad = (await prisma.user.findUnique({ where: { email: 'ahmad.rizki@sekolah.sch.id' } }))!;
+  const studentBambang = (await prisma.user.findUnique({ where: { email: 'bambang.p@sekolah.sch.id' } }))!;
+  const studentCitra = (await prisma.user.findUnique({ where: { email: 'citra.k@sekolah.sch.id' } }))!;
+  const studentDewi = (await prisma.user.findUnique({ where: { email: 'dewi.s@sekolah.sch.id' } }))!;
+  const studentFajar = (await prisma.user.findUnique({ where: { email: 'fajar.n@sekolah.sch.id' } }))!;
 
   // 6. Tasks
   const task1 = await prisma.task.upsert({
