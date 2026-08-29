@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Level {
+  id      String  @id @default(cuid())
+  name    String  @unique // Contoh: X, XI, XII
+  classes Class[]
+  
+  @@map("levels")
+}
+
+model Major {
+  id      String  @id @default(cuid())
+  name    String  @unique // Contoh: BRP, TKJ
+  classes Class[]
+  
+  @@map("majors")
+}
+
+model Class {
+  id      String  @id @default(cuid())
+  name    String  // Contoh: 1, 2, 3
+  levelId String
+  level   Level   @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  majorId String
+  major   Major   @relation(fields: [majorId], references: [id], onDelete: Cascade)
+  
+  students User[]
+  tasks    Task[]
+  
+  @@unique([name, levelId, majorId])
+  @@map("classes")
+}
+
+model Subject {
+  id       String   @id @default(cuid())
+  name     String   @unique
+  // PERBAIKAN: Tambahkan nama relasi yang sama persis dengan di model User
+  teachers User[]   @relation("TeacherSubjects")
+  tasks    Task[]
+  
+  @@map("subjects")
+}
+
+enum Role {
+  ADMIN
+  TEACHER
+  STUDENT
+}
+
+model User {
+  id             String    @id @default(cuid())
+  name           String
+  email          String    @unique
+  password       String
+  role           Role
+  
+  // Relasi untuk Siswa
+  classId        String?
+  class          Class?    @relation(fields: [classId], references: [id], onDelete: SetNull)
+  
+  // Relasi untuk Guru (PERBAIKAN: Nama relasi harus sama "TeacherSubjects")
+  taughtSubjects Subject[] @relation("TeacherSubjects")
+  
+  // Relasi untuk Tugas & Pengumpulan
+  createdTasks      Task[]
+  submissions       Submission[] @relation("StudentSubmissions")
+  verifiedSubmissions Submission[] @relation("VerifierSubmissions")
+  
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@map("users")
+}
+
+model Task {
+  id               String    @id @default(cuid())
+  title            String
+  instructions     String
+  deadline         DateTime
+  status           String    @default("ACTIVE") // ACTIVE, INACTIVE
+
+  subjectId        String
+  subject          Subject   @relation(fields: [subjectId], references: [id])
+
+  targetClassId    String
+  targetClass      Class     @relation(fields: [targetClassId], references: [id])
+
+  creatorId        String
+  creator          User      @relation(fields: [creatorId], references: [id])
+
+  // Array ID siswa yang ditargetkan
+  targetStudentIds String[]
+
+  submissions      Submission[]
+
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@map("tasks")
+}
+
+model Submission {
+  id          String    @id @default(cuid())
+  
+  taskId      String
+  task        Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  studentId   String
+  student     User      @relation("StudentSubmissions", fields: [studentId], references: [id], onDelete: Cascade)
+
+  proofType   String    // "URL" atau "FILE"
+  proofUrl    String
+  proofFile   String?   // Nama file (opsional)
+  notes       String?
+
+  status      String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  feedback    String?
+  verifiedAt  DateTime?
+  
+  verifierId  String?
+  verifier    User?     @relation("VerifierSubmissions", fields: [verifierId], references: [id])
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([taskId, studentId])
+  @@map("submissions")
+}
