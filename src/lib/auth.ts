@@ -5,6 +5,8 @@ import { prisma } from "./prisma";
 import { z } from "zod";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
+  trustHost: true,
+  secret: process.env.AUTH_SECRET,
   session: { strategy: "jwt" },
   pages: {
     signIn: "/login",
