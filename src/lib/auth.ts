@@ -7,7 +7,7 @@ import { z } from "zod";
 export const { handlers, signIn, signOut, auth } = NextAuth({
   session: { strategy: "jwt" },
   pages: {
-    signIn: "/login", // Arahkan ke halaman login kita
+    signIn: "/login",
   },
   callbacks: {
     async jwt({ token, user }) {
@@ -34,13 +34,27 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         if (parsedCredentials.success) {
           const { email, password } = parsedCredentials.data;
+          
+          console.log("🔍 [AUTH] Mencari user dengan email:", email); // LOG 1
+          
           const user = await prisma.user.findUnique({ where: { email } });
           
-          if (!user) return null;
+          console.log("🔍 [AUTH] User ditemukan?", !!user); // LOG 2
+          
+          if (!user) {
+            console.log("❌ [AUTH] User tidak ditemukan di database");
+            return null;
+          }
           
           const passwordsMatch = await bcrypt.compare(password, user.password);
-          if (passwordsMatch) return user;
+          console.log("🔍 [AUTH] Password cocok?", passwordsMatch); // LOG 3
+          
+          if (passwordsMatch) {
+            console.log("✅ [AUTH] Login berhasil!");
+            return user;
+          }
         }
+        console.log("❌ [AUTH] Validasi gagal");
         return null;
       },
     }),
