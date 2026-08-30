@@ -1,24 +1,21 @@
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 
-export default async function HomePage() {
+// Ini adalah Server Component, jadi kita bisa pakai await auth() secara aman
+export default async function RootPage() {
   const session = await auth();
 
-  // Jika belum login, lempar ke login
-  if (!session?.user) {
-    redirect("/login");
+  if (session?.user) {
+    // Jika sudah login, langsung lempar ke dashboard sesuai role
+    if (session.user.role === "ADMIN") {
+      redirect("/admin");
+    } else if (session.user.role === "TEACHER") {
+      redirect("/guru");
+    } else {
+      redirect("/siswa");
+    }
   }
 
-  // Arahkan berdasarkan role
-  const role = session.user.role;
-  if (role === "ADMIN") {
-    redirect("/admin");
-  } else if (role === "TEACHER") {
-    redirect("/guru");
-  } else if (role === "STUDENT") {
-    redirect("/siswa");
-  }
-
-  // Fallback jika role tidak dikenali
+  // Jika BELUM login, langsung lempar ke halaman login
   redirect("/login");
 }

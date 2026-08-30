@@ -8,9 +8,12 @@ import { useToast } from "@/context/toast-context";
 import { LogIn, Mail, Lock, Loader2, Eye, EyeOff } from "lucide-react";
 
 export default function LoginPage() {
+  console.log("✅ LOGIN PAGE COMPONENT RENDERED!");
   const router = useRouter();
   const { data: session, status } = useSession();
   const { showToast } = useToast();
+
+  console.log("🔍 Login Status:", status, "Session:", session);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -39,31 +42,50 @@ export default function LoginPage() {
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrors({});
+  e.preventDefault();
+  setErrors({});
 
-    if (!validateForm()) return;
+  if (!validateForm()) return;
 
-    setIsLoading(true);
+  setIsLoading(true);
 
-    try {
-      const result = await signIn("credentials", {
-        email,
-        password,
-        redirect: false,
-      });
+  try {
+    // Coba login dengan email/password untuk tahu role user
+    const result = await signIn("credentials", {
+      email,
+      password,
+      redirect: false,
+    });
 
-      if (result?.error) {
+    if (result?.error) {
         showToast("Email atau password salah", "error");
         setErrors({ general: "Email atau password salah" });
+        setIsLoading(false);
       } else if (result?.ok) {
         showToast("Login berhasil!", "success");
-        // Redirect akan ditangani oleh useEffect di atas
+        
+        // ✅ PAKSA REFRESH SESSION SEBELUM REDIRECT
+        await router.refresh();
+        
+        // Tunggu sebentar agar session ter-update di client
+        await new Promise(resolve => setTimeout(resolve, 500));
+        
+        // Sekarang redirect berdasarkan role
+        // Kita perlu tahu role user, fetch session terbaru dengan cache bypass
+        const res = await fetch("/api/auth/session", { 
+          cache: "no-store",
+          headers: { "Cache-Control": "no-cache" }
+        });
+        const sessionData = await res.json();
+        const role = sessionData?.user?.role;
+        
+        if (role === "ADMIN") router.replace("/admin");
+        else if (role === "TEACHER") router.replace("/guru");
+        else router.replace("/siswa");
       }
     } catch (error) {
       showToast("Terjadi kesalahan pada server", "error");
       setErrors({ general: "Terjadi kesalahan pada server" });
-    } finally {
       setIsLoading(false);
     }
   };
@@ -72,7 +94,10 @@ export default function LoginPage() {
   if (status === "loading") {
     return (
       <div className="min-h-screen bg-cream flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-cherry" />
+        <div className="text-center">
+          <div className="w-8 h-8 border-4 border-cherry border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
+          <p className="text-ink font-bold text-sm">Loading...</p>
+        </div>
       </div>
     );
   }

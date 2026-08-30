@@ -4,9 +4,18 @@ import { Users, GraduationCap, BookOpen, CheckCircle, TrendingUp, UserPlus, File
 import Link from "next/link";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
+import { redirect } from "next/navigation";
 
 export default async function AdminDashboard() {
   const session = await auth();
+  
+  if (!session?.user) {
+    redirect("/login");
+  }
+  
+  if (session.user.role !== "ADMIN") {
+    redirect("/login"); // Atau redirect ke halaman yang sesuai
+  }
   const userName = session?.user?.name || "Administrator";
 
   // 1. Statistik Utama
