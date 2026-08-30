@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { Sidebar } from "@/components/layout/sidebar";
 import { PageTransition } from "@/components/layout/page-transition";
-import Providers from "@/components/providers/session-provider"; // <-- IMPORT INI
+import Providers from "@/components/providers/session-provider";
 
 export default async function DashboardLayout({
   children,
@@ -11,15 +11,17 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const session = await auth();
-  if (!session?.user) redirect("/login");
+  
+  // Redirect ke login jika belum login
+  if (!session?.user) {
+    redirect("/login");
+  }
 
   return (
-    <Providers> {/* <-- BUNGKUS DENGAN PROVIDER DI SINI */}
+    <Providers>
       <div className="min-h-screen bg-cream">
-        {/* Sidebar - Fixed di kiri, hanya muncul di desktop */}
         <Sidebar role={session.user.role as "ADMIN" | "TEACHER" | "STUDENT"} userName={session.user.name || "User"} />
-
-        {/* Header Mobile - Hanya muncul di mobile */}
+        
         <header className="md:hidden sticky top-0 z-40 bg-cream border-b-2 border-ink px-4 py-3">
           <div className="flex items-center justify-between">
             <div>
@@ -34,14 +36,12 @@ export default async function DashboardLayout({
           </div>
         </header>
 
-        {/* Main Content */}
         <main className="md:ml-64 min-h-screen p-4 md:p-8 pb-24 md:pb-8">
           <PageTransition>
             {children}
           </PageTransition>
         </main>
 
-        {/* Bottom Navigation - Hanya muncul di mobile */}
         <div className="md:hidden">
           <BottomNav role={session.user.role as "ADMIN" | "TEACHER" | "STUDENT"} />
         </div>

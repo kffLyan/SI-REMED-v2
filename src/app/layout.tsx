@@ -1,25 +1,26 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import "./globals.css";
-import { ToastProvider } from "@/context/toast-context";
+import Providers from "@/components/providers/session-provider"; // Pastikan path ini benar
+
+const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Sistem Remedial",
-  description: "Aplikasi manajemen tugas remedial sekolah",
+  description: "Sistem Manajemen Tugas Remedial Sekolah",
 };
 
 export default function RootLayout({
   children,
-}: Readonly<{
+}: {
   children: React.ReactNode;
-}>) {
+}) {
   return (
     <html lang="id">
-      <body className="min-h-screen bg-cream text-ink antialiased">
-        <ToastProvider>
-          <main className="min-h-screen relative">
-            {children}
-          </main>
-        </ToastProvider>
+      <body className={inter.className}>
+        <Providers>
+          {children}
+        </Providers>
       </body>
     </html>
   );
