@@ -1,23 +1,42 @@
-import { auth } from "@/lib/auth";
 import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { getToken } from "next-auth/jwt";
 
-export default auth((req) => {
-  const isLoggedIn = !!req.auth;
-  const isAuthPage = req.nextUrl.pathname.startsWith("/login") || req.nextUrl.pathname.startsWith("/register");
-  const isApiAuthRoute = req.nextUrl.pathname.startsWith("/api/auth");
+export async function middleware(request: NextRequest) {
+  const token = await getToken({ req: request, secret: process.env.AUTH_SECRET });
+  const { pathname } = request.nextUrl;
 
-  // Izinkan akses ke halaman auth dan API auth tanpa login
-  if (isAuthPage || isApiAuthRoute) {
-    return NextResponse.next();
+  // Jika belum login dan bukan di halaman login, redirect ke login
+  if (!token && pathname !== "/login") {
+    return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // Jika belum login dan mencoba akses halaman lain, lempar ke login
-  if (!isLoggedIn) {
-    return NextResponse.redirect(new URL("/login", req.nextUrl));
+  // Jika sudah login tapi di halaman login, redirect ke dashboard sesuai role
+  if (token && pathname === "/login") {
+    const role = token.role as string;
+    const dashboard = role === "ADMIN" ? "/admin" : role === "TEACHER" ? "/guru" : "/siswa";
+    return NextResponse.redirect(new URL(dashboard, request.url));
+  }
+
+  // Redirect role-based access
+  if (token) {
+    const role = token.role as string;
+    
+    if (pathname.startsWith("/admin") && role !== "ADMIN") {
+      return NextResponse.redirect(new URL("/login", request.url));
+    }
+    
+    if (pathname.startsWith("/guru") && role !== "TEACHER") {
+      return NextResponse.redirect(new URL("/login", request.url));
+    }
+    
+    if (pathname.startsWith("/siswa") && role !== "STUDENT") {
+      return NextResponse.redirect(new URL("/login", request.url));
+    }
   }
 
   return NextResponse.next();
-});
+}
 
 export const config = {
   matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
