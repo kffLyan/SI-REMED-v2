@@ -3,7 +3,10 @@ import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 
 export async function middleware(request: NextRequest) {
-  const token = await getToken({ req: request, secret: process.env.AUTH_SECRET });
+  const token = await getToken({ 
+    req: request, 
+    secret: process.env.AUTH_SECRET 
+  });
   const { pathname } = request.nextUrl;
 
   // 1. Jika belum login dan bukan di halaman login, redirect ke login
@@ -38,7 +41,7 @@ export async function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
-// Hanya jalankan middleware di rute ini, abaikan static assets dan API
+// PENTING: Jangan include API routes agar tidak berat
 export const config = {
   matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
 };
