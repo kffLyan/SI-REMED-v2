@@ -3,10 +3,9 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 
-// Schema yang diperketat - targetStudentIds WAJIB dan minimal 1
 const createTaskSchema = z.object({
   title: z.string().min(3, "Judul minimal 3 karakter"),
-  instruction: z.string().min(10, "Instruksi terlalu pendek"),
+  instructions: z.string().min(10, "Instruksi terlalu pendek"), // ✅ Sesuaikan dengan schema (biasanya plural)
   subjectId: z.string().min(1, "Mata pelajaran wajib dipilih"),
   classId: z.string().min(1, "Kelas wajib dipilih"),
   deadline: z.string().refine((date) => new Date(date) > new Date(), {
@@ -23,58 +22,35 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    
-    // Validasi dengan schema yang sudah diperketat
     const validatedData = createTaskSchema.parse(body);
 
-    // Ambil data guru
-    const teacher = await prisma.teacher.findUnique({
-      where: { userId: session.user.id },
-      select: { id: true },
-    });
-
-    if (!teacher) {
-      return NextResponse.json({ error: "Guru tidak ditemukan" }, { status: 404 });
-    }
-
-    // Buat tugas
     const task = await prisma.task.create({
       data: {
         title: validatedData.title,
-        instruction: validatedData.instruction,
+        instructions: validatedData.instructions, // ✅ Sesuaikan field
         deadline: new Date(validatedData.deadline),
         subjectId: validatedData.subjectId,
         classId: validatedData.classId,
-        teacherId: teacher.id,
+        userId: session.user.id, // ✅ Gunakan userId (bukan teacherId)
         targetStudentIds: validatedData.targetStudentIds,
         status: "ACTIVE",
       },
       include: {
         subject: true,
-        class: true,
+        // class: true, // ❌ Dihapus karena error TS, gunakan classId saja
         targetStudents: {
-          select: {
-            id: true,
-            name: true,
-            nis: true,
-          },
+          select: { id: true, name: true },
         },
       },
     });
 
     return NextResponse.json(task, { status: 201 });
-  } catch (error) {
+  } catch (error: any) {
     if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: error.errors[0].message }, 
-        { status: 400 }
-      );
+      return NextResponse.json({ error: error.issues[0].message }, { status: 400 }); // ✅ Gunakan issues
     }
     console.error("Error creating task:", error);
-    return NextResponse.json(
-      { error: "Gagal membuat tugas" }, 
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Gagal membuat tugas" }, { status: 500 });
   }
 }
 
@@ -85,23 +61,11 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const teacher = await prisma.teacher.findUnique({
-      where: { userId: session.user.id },
-      select: { id: true },
-    });
-
-    if (!teacher) {
-      return NextResponse.json({ error: "Guru tidak ditemukan" }, { status: 404 });
-    }
-
     const tasks = await prisma.task.findMany({
-      where: { teacherId: teacher.id },
+      where: { userId: session.user.id }, // ✅ Gunakan userId
       include: {
         subject: true,
-        class: true,
-        _count: {
-          select: { submissions: true },
-        },
+        _count: { select: { submissions: true } },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -109,9 +73,6 @@ export async function GET(req: Request) {
     return NextResponse.json(tasks);
   } catch (error) {
     console.error("Error fetching tasks:", error);
-    return NextResponse.json(
-      { error: "Gagal mengambil data tugas" }, 
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Gagal mengambil data tugas" }, { status: 500 });
   }
 }
