@@ -42,7 +42,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           
           const passwordsMatch = await bcrypt.compare(password, user.password);
           if (passwordsMatch) {
-            // PERBAIKAN: Kembalikan objek eksplisit agar NextAuth tahu field 'role' ada
             return {
               id: user.id,
               name: user.name,
