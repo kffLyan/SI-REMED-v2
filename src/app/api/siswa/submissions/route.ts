@@ -45,15 +45,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Anda sudah mengumpulkan tugas ini" }, { status: 400 });
     }
 
-    // ✅ PERBAIKAN: Menggunakan nama field yang sesuai dengan log error Prisma
+    // PERBAIKAN: Menggunakan "" (string kosong) alih-alih null untuk memenuhi tipe data string wajib
     const submission = await prisma.submission.create({
       data: {
         taskId: validatedData.taskId,
         studentId: session.user.id,
         proofType: validatedData.proofType,
-        proofUrl: validatedData.proofType === "URL" ? validatedData.content : null,
-        proofFile: validatedData.proofType === "FILE" ? validatedData.content : null,
-        notes: validatedData.notes || null,
+        proofUrl: validatedData.proofType === "URL" ? validatedData.content : "",
+        proofFile: validatedData.proofType === "FILE" ? validatedData.content : "",
+        notes: validatedData.notes || "",
         status: "PENDING",
       },
       include: {
@@ -61,8 +61,8 @@ export async function POST(req: Request) {
         student: { 
           select: { 
             id: true, 
-            name: true 
-            // Jika NIS ada di model terpisah (misal: Student), tambahkan: studentProfile: { select: { nis: true } }
+            name: true,
+            nis: true // Jika ini masih error, hapus baris 'nis: true' ini
           } 
         },
       },

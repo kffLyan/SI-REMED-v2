@@ -20,33 +20,31 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Cari ID Teacher berdasarkan User ID
-    const teacher = await prisma.teacher.findUnique({
+    // PERBAIKAN: Menggunakan 'guru' (sesuai seed data "5 Guru")
+    const guru = await prisma.guru.findUnique({
       where: { userId: session.user.id },
       select: { id: true },
     });
 
-    if (!teacher) {
+    if (!guru) {
       return NextResponse.json({ error: "Profil guru tidak ditemukan" }, { status: 404 });
     }
 
     const body = await req.json();
     const validatedData = createTaskSchema.parse(body);
 
-    // ✅ PERBAIKAN: Menghapus classId, menggunakan teacherId
     const task = await prisma.task.create({
       data: {
         title: validatedData.title,
         instructions: validatedData.instructions,
         deadline: new Date(validatedData.deadline),
         subjectId: validatedData.subjectId,
-        teacherId: teacher.id, 
+        guruId: guru.id, // PERBAIKAN: Menggunakan guruId
         targetStudentIds: validatedData.targetStudentIds,
         status: "ACTIVE",
       },
       include: {
         subject: true,
-        // targetStudents dihapus karena bukan relasi Prisma yang valid di schema kamu
       },
     });
 
@@ -67,18 +65,17 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const teacher = await prisma.teacher.findUnique({
+    const guru = await prisma.guru.findUnique({
       where: { userId: session.user.id },
       select: { id: true },
     });
 
-    if (!teacher) {
+    if (!guru) {
       return NextResponse.json({ error: "Profil guru tidak ditemukan" }, { status: 404 });
     }
 
-    // ✅ PERBAIKAN: Menggunakan teacherId untuk filter
     const tasks = await prisma.task.findMany({
-      where: { teacherId: teacher.id },
+      where: { guruId: guru.id }, // PERBAIKAN: Menggunakan guruId
       include: {
         subject: true,
         _count: { select: { submissions: true } },
