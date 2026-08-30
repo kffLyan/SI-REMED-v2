@@ -1,21 +1,28 @@
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 
-// Ini adalah Server Component, jadi kita bisa pakai await auth() secara aman
 export default async function RootPage() {
   const session = await auth();
 
-  if (session?.user) {
-    // Jika sudah login, langsung lempar ke dashboard sesuai role
-    if (session.user.role === "ADMIN") {
-      redirect("/admin");
-    } else if (session.user.role === "TEACHER") {
-      redirect("/guru");
-    } else {
-      redirect("/siswa");
-    }
+  // DEBUG: Ini akan muncul di Vercel Function Logs jika ada masalah
+  console.log("🔍 ROOT PAGE SESSION CHECK:", { 
+    hasSession: !!session, 
+    role: session?.user?.role,
+    userId: session?.user?.id
+  });
+
+  if (session?.user?.role === "ADMIN") {
+    redirect("/admin");
+  } 
+  
+  if (session?.user?.role === "TEACHER") {
+    redirect("/guru");
+  } 
+  
+  if (session?.user?.role === "STUDENT") {
+    redirect("/siswa");
   }
 
-  // Jika BELUM login, langsung lempar ke halaman login
+  // Jika role tidak dikenali ATAU belum login, lempar ke login
   redirect("/login");
 }

@@ -11,6 +11,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   },
   callbacks: {
     async jwt({ token, user }) {
+      // Jika user baru login, masukkan id dan role ke token
       if (user) {
         token.id = user.id;
         token.role = user.role;
@@ -18,6 +19,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       return token;
     },
     async session({ session, token }) {
+      // Masukkan id dan role dari token ke session yang bisa dibaca frontend/backend
       if (session.user && token.id) {
         session.user.id = token.id as string;
         session.user.role = token.role as string;
@@ -39,7 +41,15 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           if (!user) return null;
           
           const passwordsMatch = await bcrypt.compare(password, user.password);
-          if (passwordsMatch) return user;
+          if (passwordsMatch) {
+            // PERBAIKAN: Kembalikan objek eksplisit agar NextAuth tahu field 'role' ada
+            return {
+              id: user.id,
+              name: user.name,
+              email: user.email,
+              role: user.role, 
+            };
+          }
         }
         return null;
       },
