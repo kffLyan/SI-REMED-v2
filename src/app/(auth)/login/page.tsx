@@ -17,7 +17,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string; general?: string }>({});
 
-  // PERBAIKAN: Redirect hanya berdasarkan status & session, tanpa setTimeout
+  // ✅ 1. REDIRECT OTOMATIS: Mendengarkan perubahan status session secara reaktif
   useEffect(() => {
     if (status === "authenticated" && session?.user?.role) {
       const role = session.user.role;
@@ -46,19 +46,24 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      // PERBAIKAN: Gunakan callbackUrl agar NextAuth handle redirect
+      // ✅ 2. PERBAIKAN UTAMA: redirect: false agar kita bisa menangani result.error dan result.ok
       const result = await signIn("credentials", {
         email,
         password,
-        callbackUrl: "/", // Akan diarahkan ke root, lalu root page redirect ke dashboard sesuai role
+        redirect: false, 
       });
 
       if (result?.error) {
+        // Jika gagal: tampilkan error dan hentikan loading
         showToast("Email atau password salah", "error");
         setErrors({ general: "Email atau password salah" });
         setIsLoading(false);
+      } else if (result?.ok) {
+        // Jika berhasil: tampilkan toast, JANGAN hentikan loading.
+        // Biarkan isLoading tetap true, useEffect di atas akan otomatis 
+        // melakukan redirect begitu session ter-update di background.
+        showToast("Login berhasil! Mengalihkan...", "success");
       }
-      // Jika sukses, NextAuth otomatis redirect ke callbackUrl
     } catch (error) {
       showToast("Terjadi kesalahan pada server", "error");
       setErrors({ general: "Terjadi kesalahan pada server" });
@@ -66,7 +71,7 @@ export default function LoginPage() {
     }
   };
 
-  // Tampilan loading
+  // ✅ 3. TAMPILAN LOADING: Mencegah layar blank saat session awal diperiksa
   if (status === "loading") {
     return (
       <div className="min-h-screen bg-cream flex items-center justify-center">
