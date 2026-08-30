@@ -7,6 +7,7 @@ const createTaskSchema = z.object({
   title: z.string().min(3, "Judul minimal 3 karakter"),
   instructions: z.string().min(10, "Instruksi terlalu pendek"),
   subjectId: z.string().min(1, "Mata pelajaran wajib dipilih"),
+  targetClassId: z.string().min(1, "Kelas target wajib dipilih"), // ✅ Ditambahkan karena wajib di schema
   deadline: z.string().refine((date) => new Date(date) > new Date(), {
     message: "Deadline harus di masa depan",
   }),
@@ -20,16 +21,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // PERBAIKAN: Menggunakan 'guru' (sesuai seed data "5 Guru")
-    const guru = await prisma.guru.findUnique({
-      where: { userId: session.user.id },
-      select: { id: true },
-    });
-
-    if (!guru) {
-      return NextResponse.json({ error: "Profil guru tidak ditemukan" }, { status: 404 });
-    }
-
     const body = await req.json();
     const validatedData = createTaskSchema.parse(body);
 
@@ -39,12 +30,14 @@ export async function POST(req: Request) {
         instructions: validatedData.instructions,
         deadline: new Date(validatedData.deadline),
         subjectId: validatedData.subjectId,
-        guruId: guru.id, // PERBAIKAN: Menggunakan guruId
+        targetClassId: validatedData.targetClassId, // ✅ Sesuai schema
+        creatorId: session.user.id, // ✅ Sesuai schema (bukan guruId/teacherId)
         targetStudentIds: validatedData.targetStudentIds,
         status: "ACTIVE",
       },
       include: {
         subject: true,
+        targetClass: true, // ✅ Menampilkan info kelas target
       },
     });
 
@@ -65,19 +58,13 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const guru = await prisma.guru.findUnique({
-      where: { userId: session.user.id },
-      select: { id: true },
-    });
-
-    if (!guru) {
-      return NextResponse.json({ error: "Profil guru tidak ditemukan" }, { status: 404 });
-    }
-
     const tasks = await prisma.task.findMany({
-      where: { guruId: guru.id }, // PERBAIKAN: Menggunakan guruId
+      where: { 
+        creatorId: session.user.id // ✅ Filter berdasarkan pembuat (creatorId)
+      },
       include: {
         subject: true,
+        targetClass: true,
         _count: { select: { submissions: true } },
       },
       orderBy: { createdAt: "desc" },

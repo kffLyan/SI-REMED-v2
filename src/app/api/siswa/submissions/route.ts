@@ -45,15 +45,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Anda sudah mengumpulkan tugas ini" }, { status: 400 });
     }
 
-    // PERBAIKAN: Menggunakan "" (string kosong) alih-alih null untuk memenuhi tipe data string wajib
     const submission = await prisma.submission.create({
       data: {
         taskId: validatedData.taskId,
         studentId: session.user.id,
         proofType: validatedData.proofType,
+        // ✅ proofUrl wajib string di schema, isi "" jika bukan URL
         proofUrl: validatedData.proofType === "URL" ? validatedData.content : "",
-        proofFile: validatedData.proofType === "FILE" ? validatedData.content : "",
-        notes: validatedData.notes || "",
+        // ✅ proofFile boleh null di schema (karena ada tanda ?)
+        proofFile: validatedData.proofType === "FILE" ? validatedData.content : null,
+        notes: validatedData.notes || null,
         status: "PENDING",
       },
       include: {
@@ -61,8 +62,8 @@ export async function POST(req: Request) {
         student: { 
           select: { 
             id: true, 
-            name: true,
-            nis: true // Jika ini masih error, hapus baris 'nis: true' ini
+            name: true 
+            // ✅ 'nis' DIHAPUS total karena tidak ada di model User schema kamu
           } 
         },
       },
