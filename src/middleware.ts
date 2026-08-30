@@ -41,7 +41,10 @@ export async function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
-// PENTING: Jangan include API routes agar tidak berat
+// PENTING: Jangan include API routes agar tidak berat.
+// CATATAN PERBAIKAN: sebelumnya "login" ikut dikecualikan di sini, sehingga
+// rule #2 di atas (redirect user yang sudah login menjauh dari /login)
+// tidak pernah benar-benar jalan. /login sekarang ikut diproses middleware.
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|login|.*\\..*).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\..*).*)"],
 };

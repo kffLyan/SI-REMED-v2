@@ -1,14 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { useSession, signIn } from "next-auth/react";
+import { useState } from "react";
 import { useToast } from "@/context/toast-context";
+import { loginAction } from "@/lib/actions/auth-actions";
 import { LogIn, Mail, Lock, Loader2, Eye, EyeOff } from "lucide-react";
 
 export default function LoginPage() {
-  const router = useRouter();
-  const { data: session, status } = useSession();
   const { showToast } = useToast();
 
   const [email, setEmail] = useState("");
@@ -16,16 +13,6 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string; general?: string }>({});
-
-  // ✅ 1. REDIRECT OTOMATIS: Mendengarkan perubahan status session secara reaktif
-  useEffect(() => {
-    if (status === "authenticated" && session?.user?.role) {
-      const role = session.user.role;
-      if (role === "ADMIN") router.replace("/admin");
-      else if (role === "TEACHER") router.replace("/guru");
-      else router.replace("/siswa");
-    }
-  }, [status, session, router]);
 
   const validateForm = () => {
     const newErrors: { email?: string; password?: string } = {};
@@ -45,40 +32,26 @@ export default function LoginPage() {
 
     setIsLoading(true);
 
-    try {
-      // ✅ 2. PERBAIKAN UTAMA: redirect: false agar kita bisa menangani result.error dan result.ok
-      const result = await signIn("credentials", {
-        email,
-        password,
-        redirect: false, 
-      });
+    // PERBAIKAN AKAR MASALAH:
+    // loginAction adalah Server Action yang memanggil signIn() versi SERVER
+    // (@/lib/auth), bukan versi client (next-auth/react). Kalau berhasil,
+    // Auth.js langsung melakukan redirect di server (melempar NEXT_REDIRECT)
+    // sehingga baris di bawah `await loginAction(...)` TIDAK PERNAH
+    // tereksekusi untuk kasus sukses -- browser langsung berpindah halaman
+    // dengan cookie session yang sudah pasti terpasang. Tidak ada lagi
+    // ketergantungan pada useSession()/router.replace() di client yang
+    // sebelumnya bisa tidak sinkron dengan pengecekan sesi di
+    // middleware.ts / (dashboard)/layout.tsx.
+    const result = await loginAction(email, password);
 
-      if (result?.error) {
-        // Jika gagal: tampilkan error dan hentikan loading
-        showToast("Email atau password salah", "error");
-        setErrors({ general: "Email atau password salah" });
-        setIsLoading(false);
-      } else if (result?.ok) {
-        // Jika berhasil: tampilkan toast, JANGAN hentikan loading.
-        // Biarkan isLoading tetap true, useEffect di atas akan otomatis 
-        // melakukan redirect begitu session ter-update di background.
-        showToast("Login berhasil! Mengalihkan...", "success");
-      }
-    } catch (error) {
-      showToast("Terjadi kesalahan pada server", "error");
-      setErrors({ general: "Terjadi kesalahan pada server" });
-      setIsLoading(false);
+    // Kalau sampai baris ini jalan, berarti login GAGAL (loginAction
+    // mengembalikan { error } alih-alih melakukan redirect).
+    if (result?.error) {
+      showToast(result.error, "error");
+      setErrors({ general: result.error });
     }
+    setIsLoading(false);
   };
-
-  // ✅ 3. TAMPILAN LOADING: Mencegah layar blank saat session awal diperiksa
-  if (status === "loading") {
-    return (
-      <div className="min-h-screen bg-cream flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-cherry" />
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-cream flex items-center justify-center p-4">
