@@ -34,27 +34,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         if (parsedCredentials.success) {
           const { email, password } = parsedCredentials.data;
-          
-          console.log("🔍 [AUTH] Mencari user dengan email:", email); // LOG 1
-          
           const user = await prisma.user.findUnique({ where: { email } });
           
-          console.log("🔍 [AUTH] User ditemukan?", !!user); // LOG 2
-          
-          if (!user) {
-            console.log("❌ [AUTH] User tidak ditemukan di database");
-            return null;
-          }
+          if (!user) return null;
           
           const passwordsMatch = await bcrypt.compare(password, user.password);
-          console.log("🔍 [AUTH] Password cocok?", passwordsMatch); // LOG 3
-          
-          if (passwordsMatch) {
-            console.log("✅ [AUTH] Login berhasil!");
-            return user;
-          }
+          if (passwordsMatch) return user;
         }
-        console.log("❌ [AUTH] Validasi gagal");
         return null;
       },
     }),

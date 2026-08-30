@@ -3,83 +3,115 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 
+// Schema yang diperketat - targetStudentIds WAJIB dan minimal 1
 const createTaskSchema = z.object({
-  title: z.string().min(2, "Judul minimal 2 karakter"),
-  instructions: z.string().min(10, "Instruksi minimal 10 karakter"),
-  deadline: z.string(),
-  subjectId: z.string(),
-  targetClassId: z.string(),
-  targetStudentIds: z.array(z.string()).optional(), // Tambahan baru
+  title: z.string().min(3, "Judul minimal 3 karakter"),
+  instruction: z.string().min(10, "Instruksi terlalu pendek"),
+  subjectId: z.string().min(1, "Mata pelajaran wajib dipilih"),
+  classId: z.string().min(1, "Kelas wajib dipilih"),
+  deadline: z.string().refine((date) => new Date(date) > new Date(), {
+    message: "Deadline harus di masa depan",
+  }),
+  targetStudentIds: z.array(z.string()).min(1, "Minimal pilih 1 siswa sebagai target"),
 });
 
-export async function GET() {
-  const session = await auth();
-  if (session?.user?.role !== "TEACHER") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-  }
-
-  const tasks = await prisma.task.findMany({
-    where: { creatorId: session.user.id },
-    include: {
-      subject: { select: { name: true } },
-      targetClass: { 
-        select: { 
-          name: true, 
-          level: { select: { name: true } }, // PERBAIKAN: Tambahkan level
-          major: { select: { name: true } } 
-        } 
-      },
-      submissions: { select: { id: true, status: true } }
-    },
-    orderBy: { createdAt: "desc" },
-  });
-
-  const stats = {
-    total: tasks.length,
-    active: tasks.filter(t => t.status === "ACTIVE").length,
-    pendingReview: tasks.reduce((acc, task) => acc + task.submissions.filter(s => s.status === "PENDING").length, 0),
-  };
-
-  return NextResponse.json({ tasks, stats });
-}
-
-export async function POST(request: Request) {
-  const session = await auth();
-  if (session?.user?.role !== "TEACHER") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-  }
-
+export async function POST(req: Request) {
   try {
-    const body = await request.json();
+    const session = await auth();
+    if (!session?.user?.id || session.user.role !== "TEACHER") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await req.json();
+    
+    // Validasi dengan schema yang sudah diperketat
     const validatedData = createTaskSchema.parse(body);
 
-    const taskSchema = z.object({
-      title: z.string().min(1, "Judul wajib diisi"),
-      instructions: z.string().min(1, "Instruksi wajib diisi"),
-      // PERBAIKAN: z.coerce.date() otomatis menangani format string dari datetime-local
-      deadline: z.coerce.date(), 
-      subjectId: z.string().min(1, "Mata pelajaran wajib dipilih"),
-      targetClassId: z.string().min(1, "Kelas wajib dipilih"),
-      targetStudentIds: z.array(z.string()).min(1, "Pilih minimal 1 siswa"),
+    // Ambil data guru
+    const teacher = await prisma.teacher.findUnique({
+      where: { userId: session.user.id },
+      select: { id: true },
     });
 
-    const newTask = await prisma.task.create({
+    if (!teacher) {
+      return NextResponse.json({ error: "Guru tidak ditemukan" }, { status: 404 });
+    }
+
+    // Buat tugas
+    const task = await prisma.task.create({
       data: {
         title: validatedData.title,
-        instructions: validatedData.instructions,
+        instruction: validatedData.instruction,
         deadline: new Date(validatedData.deadline),
         subjectId: validatedData.subjectId,
-        targetClassId: validatedData.targetClassId,
-        targetStudentIds: validatedData.targetStudentIds || [], // Simpan array ID siswa
-        creatorId: session.user.id,
+        classId: validatedData.classId,
+        teacherId: teacher.id,
+        targetStudentIds: validatedData.targetStudentIds,
+        status: "ACTIVE",
+      },
+      include: {
+        subject: true,
+        class: true,
+        targetStudents: {
+          select: {
+            id: true,
+            name: true,
+            nis: true,
+          },
+        },
       },
     });
 
-    return NextResponse.json(newTask, { status: 201 });
+    return NextResponse.json(task, { status: 201 });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: "Data tidak valid", details: error.issues }, { status: 400 });
+      return NextResponse.json(
+        { error: error.errors[0].message }, 
+        { status: 400 }
+      );
     }
-    return NextResponse.json({ error: "Gagal membuat tugas" }, { status: 500 });
+    console.error("Error creating task:", error);
+    return NextResponse.json(
+      { error: "Gagal membuat tugas" }, 
+      { status: 500 }
+    );
+  }
+}
+
+export async function GET(req: Request) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id || session.user.role !== "TEACHER") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const teacher = await prisma.teacher.findUnique({
+      where: { userId: session.user.id },
+      select: { id: true },
+    });
+
+    if (!teacher) {
+      return NextResponse.json({ error: "Guru tidak ditemukan" }, { status: 404 });
+    }
+
+    const tasks = await prisma.task.findMany({
+      where: { teacherId: teacher.id },
+      include: {
+        subject: true,
+        class: true,
+        _count: {
+          select: { submissions: true },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return NextResponse.json(tasks);
+  } catch (error) {
+    console.error("Error fetching tasks:", error);
+    return NextResponse.json(
+      { error: "Gagal mengambil data tugas" }, 
+      { status: 500 }
+    );
   }
 }

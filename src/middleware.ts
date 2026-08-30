@@ -43,5 +43,5 @@ export async function middleware(request: NextRequest) {
 
 // PENTING: Jangan include API routes agar tidak berat
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|login|.*\\..*).*)"],
 };

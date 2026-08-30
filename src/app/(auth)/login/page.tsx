@@ -2,18 +2,14 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
-import { signIn } from "next-auth/react";
+import { useSession, signIn } from "next-auth/react";
 import { useToast } from "@/context/toast-context";
 import { LogIn, Mail, Lock, Loader2, Eye, EyeOff } from "lucide-react";
 
 export default function LoginPage() {
-  console.log("✅ LOGIN PAGE COMPONENT RENDERED!");
   const router = useRouter();
   const { data: session, status } = useSession();
   const { showToast } = useToast();
-
-  console.log("🔍 Login Status:", status, "Session:", session);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -21,13 +17,13 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string; general?: string }>({});
 
-  // Redirect otomatis jika sudah login
+  // PERBAIKAN: Redirect hanya berdasarkan status & session, tanpa setTimeout
   useEffect(() => {
     if (status === "authenticated" && session?.user?.role) {
       const role = session.user.role;
-      if (role === "ADMIN") router.push("/admin");
-      else if (role === "TEACHER") router.push("/guru");
-      else router.push("/siswa");
+      if (role === "ADMIN") router.replace("/admin");
+      else if (role === "TEACHER") router.replace("/guru");
+      else router.replace("/siswa");
     }
   }, [status, session, router]);
 
@@ -42,47 +38,27 @@ export default function LoginPage() {
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
-  e.preventDefault();
-  setErrors({});
+    e.preventDefault();
+    setErrors({});
 
-  if (!validateForm()) return;
+    if (!validateForm()) return;
 
-  setIsLoading(true);
+    setIsLoading(true);
 
-  try {
-    // Coba login dengan email/password untuk tahu role user
-    const result = await signIn("credentials", {
-      email,
-      password,
-      redirect: false,
-    });
+    try {
+      // PERBAIKAN: Gunakan callbackUrl agar NextAuth handle redirect
+      const result = await signIn("credentials", {
+        email,
+        password,
+        callbackUrl: "/", // Akan diarahkan ke root, lalu root page redirect ke dashboard sesuai role
+      });
 
-    if (result?.error) {
+      if (result?.error) {
         showToast("Email atau password salah", "error");
         setErrors({ general: "Email atau password salah" });
         setIsLoading(false);
-      } else if (result?.ok) {
-        showToast("Login berhasil!", "success");
-        
-        // ✅ PAKSA REFRESH SESSION SEBELUM REDIRECT
-        await router.refresh();
-        
-        // Tunggu sebentar agar session ter-update di client
-        await new Promise(resolve => setTimeout(resolve, 500));
-        
-        // Sekarang redirect berdasarkan role
-        // Kita perlu tahu role user, fetch session terbaru dengan cache bypass
-        const res = await fetch("/api/auth/session", { 
-          cache: "no-store",
-          headers: { "Cache-Control": "no-cache" }
-        });
-        const sessionData = await res.json();
-        const role = sessionData?.user?.role;
-        
-        if (role === "ADMIN") router.replace("/admin");
-        else if (role === "TEACHER") router.replace("/guru");
-        else router.replace("/siswa");
       }
+      // Jika sukses, NextAuth otomatis redirect ke callbackUrl
     } catch (error) {
       showToast("Terjadi kesalahan pada server", "error");
       setErrors({ general: "Terjadi kesalahan pada server" });
@@ -90,14 +66,11 @@ export default function LoginPage() {
     }
   };
 
-  // Tampilan loading saat redirect
+  // Tampilan loading
   if (status === "loading") {
     return (
       <div className="min-h-screen bg-cream flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-8 h-8 border-4 border-cherry border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
-          <p className="text-ink font-bold text-sm">Loading...</p>
-        </div>
+        <Loader2 className="w-8 h-8 animate-spin text-cherry" />
       </div>
     );
   }

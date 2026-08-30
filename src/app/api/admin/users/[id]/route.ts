@@ -1,84 +1,94 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import bcrypt from "bcryptjs";
 import { z } from "zod";
+import bcrypt from "bcryptjs";
 
-const updateUserSchema = z.object({
-  name: z.string().min(2).optional(),
-  email: z.string().email().optional(),
-  password: z.string().min(6).optional(),
-  classId: z.string().optional(),
-  subjectIds: z.array(z.string()).optional(),
+const updateSchema = z.object({
+  name: z.string().min(3, "Nama minimal 3 karakter").optional(),
+  email: z.string().email("Format email tidak valid").optional(),
+  role: z.enum(["ADMIN", "TEACHER", "STUDENT"]).optional(),
+  password: z.string().min(6, "Password minimal 6 karakter").optional(),
 });
 
-// PATCH: Edit User
-export async function PATCH(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const session = await auth();
-  if (session?.user?.role !== "ADMIN") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-  }
-
+export async function GET(req: Request, { params }: { params: { id: string } }) {
   try {
-    const { id } = await params;
-    const body = await request.json();
-    const validatedData = updateUserSchema.parse(body);
-
-    const updateData: any = {};
-    if (validatedData.name) updateData.name = validatedData.name;
-    if (validatedData.email) updateData.email = validatedData.email;
-    if (validatedData.password) {
-      updateData.password = await bcrypt.hash(validatedData.password, 10);
+    const session = await auth();
+    if (!session?.user || session.user.role !== "ADMIN") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Handle relasi Kelas (Siswa)
-    if (validatedData.classId !== undefined) {
-      updateData.classId = validatedData.classId;
-    }
-
-    // Handle relasi Mapel (Guru)
-    if (validatedData.subjectIds) {
-      updateData.taughtSubjects = {
-        set: validatedData.subjectIds.map((id) => ({ id })),
-      };
-    }
-
-    await prisma.user.update({
-      where: { id },
-      data: updateData,
+    const user = await prisma.user.findUnique({
+      where: { id: params.id },
+      select: { id: true, name: true, email: true, role: true },
     });
 
-    return NextResponse.json({ message: "User berhasil diperbarui" });
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: "Data tidak valid", details: error.issues }, { status: 400 });
+    if (!user) {
+      return NextResponse.json({ error: "User tidak ditemukan" }, { status: 404 });
     }
-    return NextResponse.json({ error: "Gagal memperbarui user" }, { status: 500 });
+
+    return NextResponse.json(user);
+  } catch (error) {
+    return NextResponse.json({ error: "Gagal mengambil data user" }, { status: 500 });
   }
 }
 
-// DELETE: Hapus User
-export async function DELETE(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const session = await auth();
-  if (session?.user?.role !== "ADMIN") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-  }
-
+export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   try {
-    const { id } = await params;
-    
-    // Cegah admin menghapus dirinya sendiri
-    if (id === session.user.id) {
-      return NextResponse.json({ error: "Tidak dapat menghapus akun sendiri" }, { status: 400 });
+    const session = await auth();
+    if (!session?.user || session.user.role !== "ADMIN") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    await prisma.user.delete({ where: { id } });
+    const body = await req.json();
+    const validatedData = updateSchema.parse(body);
+
+    // Hash password jika ada perubahan password
+    if (validatedData.password) {
+      validatedData.password = await bcrypt.hash(validatedData.password, 10);
+    }
+
+    const updatedUser = await prisma.user.update({
+      where: { id: params.id },
+      data: validatedData,
+      select: { id: true, name: true, email: true, role: true },
+    });
+
+    return NextResponse.json(updatedUser);
+  } catch (error: any) {
+    // Handle Zod Validation Error
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: error.errors[0].message }, { status: 400 });
+    }
+    
+    // Handle Prisma Unique Constraint Error (Email Duplikat)
+    if (error.code === "P2002") {
+      return NextResponse.json(
+        { error: "Email tersebut sudah digunakan oleh pengguna lain" }, 
+        { status: 409 }
+      );
+    }
+    
+    // Handle Prisma Record Not Found Error
+    if (error.code === "P2025") {
+      return NextResponse.json({ error: "User tidak ditemukan" }, { status: 404 });
+    }
+
+    return NextResponse.json({ error: "Gagal memperbarui pengguna" }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+  try {
+    const session = await auth();
+    if (!session?.user || session.user.role !== "ADMIN") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    await prisma.user.delete({
+      where: { id: params.id },
+    });
+
     return NextResponse.json({ message: "User berhasil dihapus" });
   } catch (error) {
     return NextResponse.json({ error: "Gagal menghapus user" }, { status: 500 });

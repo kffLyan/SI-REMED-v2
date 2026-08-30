@@ -40,12 +40,16 @@ export default function UsersPage() {
   const [subjectSearch, setSubjectSearch] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // TAMBAHAN: State untuk error spesifik dari API (misal: email duplikat)
+  const [apiError, setApiError] = useState("");
+
   const resetForm = () => {
     setFormData({ name: "", email: "", password: "", classId: "", majorId: "", levelId: "" });
     setSelectedSubjectIds([]);
     setSubjectSearch("");
     setIsEditMode(false);
     setEditingUserId(null);
+    setApiError("");
   };
 
   const openCreateModal = () => {
@@ -59,7 +63,7 @@ export default function UsersPage() {
     setFormData({
       name: user.name,
       email: user.email,
-      password: "", 
+      password: "", // Password dikosongkan saat edit
       classId: user.class?.id || "",
       majorId: user.class?.majorId || "",
       levelId: user.class?.levelId || "",
@@ -160,6 +164,7 @@ export default function UsersPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setApiError(""); // Reset error sebelum submit
 
     try {
       const payload = {
@@ -182,6 +187,7 @@ export default function UsersPage() {
 
       if (!res.ok) {
         const err = await res.json();
+        // PERBAIKAN: Tampilkan pesan error spesifik dari API (misal: "Email sudah digunakan")
         throw new Error(err.error || "Gagal menyimpan user");
       }
 
@@ -189,6 +195,8 @@ export default function UsersPage() {
       closeModal();
       fetchUsers();
     } catch (err: any) {
+      // PERBAIKAN: Tampilkan error spesifik di UI modal, bukan hanya toast
+      setApiError(err.message);
       showToast(err.message, "error");
     } finally { setIsSubmitting(false); }
   };
@@ -294,6 +302,13 @@ export default function UsersPage() {
                 <button onClick={closeModal} className="p-2 hover:bg-ink/10 rounded-full"><X className="w-5 h-5" /></button>
               </div>
 
+              {/* PERBAIKAN: Tampilkan error spesifik dari API di dalam modal */}
+              {apiError && (
+                <div className="mb-4 p-3 bg-red-50 border-2 border-red-300 rounded-xl">
+                  <p className="text-sm font-bold text-red-700">{apiError}</p>
+                </div>
+              )}
+
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-ink uppercase">Nama Lengkap</label>
@@ -305,9 +320,17 @@ export default function UsersPage() {
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-ink uppercase">
-                    Password {isEditMode ? "(Kosongkan jika tidak ingin mengubah)" : "Default"}
+                    Password {isEditMode ? "(Kosongkan jika tidak ingin mengubah)" : ""}
                   </label>
-                  <input type="password" className="input-bold" placeholder={isEditMode ? "••••••••" : "Minimal 6 karakter"} value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} />
+                  <input
+                    type="password"
+                    required={!isEditMode} // PERBAIKAN: Hanya wajib saat mode tambah (bukan edit)
+                    minLength={6}
+                    className="input-bold"
+                    value={formData.password} // PERBAIKAN: Terikat ke state formData
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })} // PERBAIKAN: Handler onChange
+                    placeholder={isEditMode ? "••••••••" : "Minimal 6 karakter"}
+                  />
                 </div>
 
                 {activeTab === "STUDENT" && (
