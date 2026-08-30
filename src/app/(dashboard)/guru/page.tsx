@@ -34,9 +34,12 @@ export default function GuruDashboard() {
     setIsLoading(true);
     try {
       const res = await fetch("/api/guru/tasks");
+      if (!res.ok) throw new Error("Gagal memuat tugas");
       const data = await res.json();
-      setTasks(data.tasks);
-      setStats(data.stats);
+      const taskList = Array.isArray(data) ? data : (data.tasks || []);
+      const statData = data.stats || { total: taskList.length, active: 0, pendingReview: 0, approved: 0 };
+      setTasks(taskList);
+      setStats(statData);
     } catch (error) {
       console.error("Gagal mengambil data tugas:", error);
     } finally {
@@ -116,7 +119,7 @@ export default function GuruDashboard() {
           </div>
         ) : (
           tasks.slice(0, 5).map((task) => {
-            const pendingCount = task.submissions.filter(s => s.status === "PENDING").length;
+            const pendingCount = (task.submissions || []).filter((s) => s.status === "PENDING").length;
             return (
               <Link key={task.id} href={`/guru/tugas/${task.id}`} className="block">
                 <motion.div 
@@ -127,10 +130,10 @@ export default function GuruDashboard() {
                   <div className="flex-1 pr-2">
                     <div className="flex items-center gap-2 mb-1 flex-wrap">
                       <span className="px-2 py-0.5 rounded bg-cherry/10 text-cherry text-[10px] font-black uppercase border border-cherry/20">
-                        {task.subject.name}
+                        {task.subject?.name || "Mapel"}
                       </span>
                       <span className="text-[10px] font-bold text-ink/50">
-                        {task.targetClass.level.name} {task.targetClass.major.name} {task.targetClass.name}
+                        {task.targetClass?.level?.name || ""} {task.targetClass?.major?.name || ""} {task.targetClass?.name || ""}
                       </span>
                     </div>
                     <h4 className="font-bold text-ink text-sm md:text-base leading-tight mb-1">{task.title}</h4>

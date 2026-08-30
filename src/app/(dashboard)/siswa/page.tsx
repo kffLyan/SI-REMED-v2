@@ -34,8 +34,9 @@ export default function SiswaDashboard() {
     setIsLoading(true);
     try {
       const res = await fetch("/api/siswa/tasks");
+      if (!res.ok) throw new Error("Gagal mengambil tugas");
       const data = await res.json();
-      setTasks(data);
+      setTasks(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error("Gagal mengambil tugas:", error);
     } finally {
@@ -57,18 +58,19 @@ export default function SiswaDashboard() {
   };
 
   const getStatusInfo = (task: Task) => {
-    if (task.submissions.length === 0) {
+    const subs = task.submissions || [];
+    if (subs.length === 0) {
       return { label: "Belum Dikumpul", color: "bg-gray-100 text-gray-600 border-gray-300", icon: Clock };
     }
-    const sub = task.submissions[0];
+    const sub = subs[0];
     if (sub.status === "APPROVED") return { label: "Disetujui", color: "bg-green-100 text-green-700 border-green-300", icon: CheckCircle };
     if (sub.status === "REJECTED") return { label: "Perlu Revisi", color: "bg-red-100 text-red-700 border-red-300", icon: AlertCircle };
     return { label: "Menunggu Review", color: "bg-yellow-100 text-yellow-700 border-yellow-300", icon: Clock };
   };
 
-  const belumDikumpul = tasks.filter(t => t.submissions.length === 0).length;
-  const selesai = tasks.filter(t => t.submissions.some(s => s.status === "APPROVED")).length;
-  const perluRevisi = tasks.filter(t => t.submissions.some(s => s.status === "REJECTED")).length;
+  const belumDikumpul = tasks.filter((t) => (t.submissions || []).length === 0).length;
+  const selesai = tasks.filter((t) => (t.submissions || []).some((s) => s.status === "APPROVED")).length;
+  const perluRevisi = tasks.filter((t) => (t.submissions || []).some((s) => s.status === "REJECTED")).length;
 
   return (
     <div className="space-y-6 pb-20">

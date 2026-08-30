@@ -60,17 +60,49 @@ export async function GET(req: Request) {
 
     const tasks = await prisma.task.findMany({
       where: { 
-        creatorId: session.user.id // ✅ Filter berdasarkan pembuat (creatorId)
+        creatorId: session.user.id
       },
       include: {
         subject: true,
-        targetClass: true,
+        targetClass: {
+          include: {
+            level: true,
+            major: true,
+          },
+        },
+        submissions: {
+          select: {
+            id: true,
+            status: true,
+          },
+        },
         _count: { select: { submissions: true } },
       },
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json(tasks);
+    const now = new Date();
+    const total = tasks.length;
+    const active = tasks.filter((t) => new Date(t.deadline) > now && t.status === "ACTIVE").length;
+    let pendingReview = 0;
+    let approved = 0;
+
+    tasks.forEach((task) => {
+      task.submissions?.forEach((sub) => {
+        if (sub.status === "PENDING") pendingReview++;
+        if (sub.status === "APPROVED") approved++;
+      });
+    });
+
+    return NextResponse.json({
+      tasks,
+      stats: {
+        total,
+        active,
+        pendingReview,
+        approved,
+      },
+    });
   } catch (error) {
     console.error("Error fetching tasks:", error);
     return NextResponse.json({ error: "Gagal mengambil data tugas" }, { status: 500 });

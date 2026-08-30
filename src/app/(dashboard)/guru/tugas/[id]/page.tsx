@@ -181,7 +181,7 @@ export default function TaskDetailPage() {
         </Link>
         
         <h1 className="text-3xl font-black text-ink mb-2">{task.title}</h1>
-        <p className="text-ink/60 mb-4">{task.instruction}</p>
+        <p className="text-ink/60 mb-4">{task.instructions || task.instruction}</p>
 
         <div className="flex gap-4 text-sm">
           <div className="flex items-center gap-2 bg-white border-2 border-ink rounded-xl px-4 py-2">

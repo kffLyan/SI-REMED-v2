@@ -8,6 +8,61 @@ const updateSubmissionSchema = z.object({
   feedback: z.string().optional(),
 });
 
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const session = await auth();
+  if (session?.user?.role !== "TEACHER") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  }
+
+  try {
+    const { id } = await params;
+
+    const submissions = await prisma.submission.findMany({
+      where: { taskId: id, task: { creatorId: session.user.id } },
+      include: {
+        student: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            class: {
+              select: {
+                name: true,
+                level: { select: { name: true } },
+                major: { select: { name: true } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return NextResponse.json(
+      submissions.map((s) => ({
+        id: s.id,
+        student: {
+          id: s.student.id,
+          name: s.student.name,
+          nis: s.student.email,
+        },
+        type: s.proofType,
+        content: s.proofUrl || s.proofFile || "",
+        notes: s.notes,
+        status: s.status,
+        feedback: s.feedback,
+        submittedAt: s.createdAt.toISOString(),
+      }))
+    );
+  } catch (error) {
+    console.error("Error fetching submissions:", error);
+    return NextResponse.json({ error: "Gagal memuat submissions" }, { status: 500 });
+  }
+}
+
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }

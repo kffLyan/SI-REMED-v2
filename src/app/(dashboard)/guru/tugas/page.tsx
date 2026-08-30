@@ -31,8 +31,10 @@ export default function GuruTugasList() {
     setIsLoading(true);
     try {
       const res = await fetch("/api/guru/tasks");
+      if (!res.ok) throw new Error("Gagal mengambil data");
       const data = await res.json();
-      setTasks(data.tasks);
+      const taskList = Array.isArray(data) ? data : (data.tasks || []);
+      setTasks(taskList);
     } catch (error) {
       console.error("Gagal mengambil data tugas:", error);
     } finally {
@@ -54,14 +56,14 @@ export default function GuruTugasList() {
   };
 
   const getTaskStatus = (task: Task) => {
-    const pending = task.submissions.filter(s => s.status === "PENDING").length;
+    const pending = (task.submissions || []).filter((s) => s.status === "PENDING").length;
     if (pending > 0) return "pending";
     return "done";
   };
 
   const filteredTasks = tasks.filter((task) => {
-    const matchSearch = task.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                       task.subject.name.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchSearch = (task.title || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+                       (task.subject?.name || "").toLowerCase().includes(searchQuery.toLowerCase());
     const matchFilter = filterStatus === "all" || getTaskStatus(task) === filterStatus;
     return matchSearch && matchFilter;
   });
@@ -128,8 +130,8 @@ export default function GuruTugasList() {
           </div>
         ) : (
           filteredTasks.map((task) => {
-            const pendingCount = task.submissions.filter(s => s.status === "PENDING").length;
-            const totalSubmissions = task.submissions.length;
+            const pendingCount = (task.submissions || []).filter((s) => s.status === "PENDING").length;
+            const totalSubmissions = task.submissions?.length || 0;
             return (
               <Link key={task.id} href={`/guru/tugas/${task.id}`} className="block">
                 <motion.div
@@ -140,10 +142,10 @@ export default function GuruTugasList() {
                   <div className="flex-1 pr-2">
                     <div className="flex items-center gap-2 mb-1 flex-wrap">
                       <span className="px-2 py-0.5 rounded bg-cherry/10 text-cherry text-[10px] font-black uppercase border border-cherry/20">
-                        {task.subject.name}
+                        {task.subject?.name || "Mapel"}
                       </span>
                       <span className="text-[10px] font-bold text-ink/50">
-                        {task.targetClass.level.name} {task.targetClass.major.name} {task.targetClass.name}
+                        {task.targetClass?.level?.name || ""} {task.targetClass?.major?.name || ""} {task.targetClass?.name || ""}
                       </span>
                       {pendingCount > 0 && (
                         <span className="px-2 py-0.5 rounded bg-yellow-100 text-yellow-700 text-[10px] font-bold border border-yellow-300">
