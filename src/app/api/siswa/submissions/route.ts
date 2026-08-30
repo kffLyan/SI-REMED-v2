@@ -5,7 +5,7 @@ import { z } from "zod";
 
 const submissionSchema = z.object({
   taskId: z.string().min(1, "Task ID wajib diisi"),
-  tipe: z.enum(["URL", "FILE", "TEXT"], { message: "Tipe pengumpulan tidak valid" }), // ✅ Perbaiki sintaks Zod enum
+  proofType: z.enum(["URL", "FILE", "TEXT"], { message: "Tipe pengumpulan tidak valid" }),
   content: z.string().min(1, "Konten wajib diisi"),
   notes: z.string().optional(),
 });
@@ -45,41 +45,33 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Anda sudah mengumpulkan tugas ini" }, { status: 400 });
     }
 
+    // ✅ PERBAIKAN: Menggunakan nama field yang sesuai dengan log error Prisma
     const submission = await prisma.submission.create({
       data: {
         taskId: validatedData.taskId,
         studentId: session.user.id,
-        tipe: validatedData.tipe, // ✅ Sesuaikan dengan field schema (tipe / submissionType)
-        content: validatedData.content,
+        proofType: validatedData.proofType,
+        proofUrl: validatedData.proofType === "URL" ? validatedData.content : null,
+        proofFile: validatedData.proofType === "FILE" ? validatedData.content : null,
         notes: validatedData.notes || null,
         status: "PENDING",
       },
       include: {
-        task: true,
-        student: { // ✅ Ambil nis dari relasi student, bukan user
-          select: {
-            id: true,
-            name: true,
-            student: { select: { nis: true } } 
-          },
+        task: { select: { title: true } },
+        student: { 
+          select: { 
+            id: true, 
+            name: true 
+            // Jika NIS ada di model terpisah (misal: Student), tambahkan: studentProfile: { select: { nis: true } }
+          } 
         },
       },
     });
 
-    // Flatten data student agar mudah dibaca frontend
-    const responseData = {
-      ...submission,
-      student: {
-        id: submission.student.id,
-        name: submission.student.name,
-        nis: (submission.student as any).student?.nis || "N/A",
-      }
-    };
-
-    return NextResponse.json(responseData, { status: 201 });
+    return NextResponse.json(submission, { status: 201 });
   } catch (error: any) {
     if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: error.issues[0].message }, { status: 400 }); // ✅ Gunakan issues
+      return NextResponse.json({ error: error.issues[0].message }, { status: 400 });
     }
     console.error("Error creating submission:", error);
     return NextResponse.json({ error: "Gagal mengumpulkan tugas" }, { status: 500 });
