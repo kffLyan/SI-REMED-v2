@@ -6,19 +6,19 @@ export async function middleware(request: NextRequest) {
   const token = await getToken({ req: request, secret: process.env.AUTH_SECRET });
   const { pathname } = request.nextUrl;
 
-  // Jika belum login dan bukan di halaman login, redirect ke login
+  // 1. Jika belum login dan bukan di halaman login, redirect ke login
   if (!token && pathname !== "/login") {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // Jika sudah login tapi di halaman login, redirect ke dashboard sesuai role
+  // 2. Jika sudah login tapi di halaman login, redirect ke dashboard sesuai role
   if (token && pathname === "/login") {
     const role = token.role as string;
     const dashboard = role === "ADMIN" ? "/admin" : role === "TEACHER" ? "/guru" : "/siswa";
     return NextResponse.redirect(new URL(dashboard, request.url));
   }
 
-  // Redirect role-based access
+  // 3. Proteksi rute berdasarkan role
   if (token) {
     const role = token.role as string;
     
@@ -38,6 +38,7 @@ export async function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
+// Hanya jalankan middleware di rute ini, abaikan static assets dan API
 export const config = {
   matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
 };
